@@ -1,0 +1,130 @@
+// api/prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============== ENUMS ==============
+// Enum สำหรับกำหนด Role ของผู้ใช้
+enum UserRole {
+  USER
+  ADMIN
+}
+
+// Enum สำหรับสถานะของประกาศงาน
+enum JobStatus {
+  OPEN
+  CLOSED
+}
+
+// Enum สำหรับสถานะของผู้สมัครงาน
+enum ApplicationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+// Announcement ข่าวสาร โฆษณา
+enum AnnouncementType {
+  NEWS
+  ADVERTISEMENT
+}
+
+// ============== MODELS ==============
+
+model User {
+  id              String           @id @default(cuid())
+  username        String           @unique
+  email           String           @unique
+  password        String
+  firstName       String
+  lastName        String
+  phone           String?
+  address         String?
+  profileImageUrl String?
+  education       String?
+  experience      String?
+  skills          String?
+  role            UserRole         @default(USER)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  jobPosts        JobPost[]
+  jobApplications JobApplication[]
+  comments        Comment[]
+  announcements Announcement[]
+}
+
+model JobCategory {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  jobPosts JobPost[]
+}
+
+model JobPost {
+  id           String           @id @default(cuid())
+  title        String
+  description  String           @db.Text
+  imageUrl     String?
+  duration     String?
+  budget       Decimal?         @db.Decimal(10, 2)
+  location     String?
+  status       JobStatus        @default(OPEN)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  author       User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId     String
+  category     JobCategory      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId   String
+  applications JobApplication[]
+  comments     Comment[]
+}
+
+model JobApplication {
+  id          String            @id @default(cuid())
+  message     String?
+  status      ApplicationStatus @default(PENDING)
+  createdAt   DateTime          @default(now())
+  jobPost     JobPost           @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  jobPostId   String
+  applicant   User              @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  applicantId String
+  @@unique([jobPostId, applicantId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId  String
+  jobPost   JobPost  @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  jobPostId String
+}
+
+model SystemSetting {
+  key         String   @id
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+}
+
+model Announcement {
+  id          String           @id @default(cuid())
+  title       String
+  content     String?          @db.Text
+  imageUrl    String?          // URL รูปภาพสำหรับ Banner
+  linkUrl     String?          // URL ที่จะให้ user คลิกไป
+  type        AnnouncementType // ประเภท: ข่าวสาร หรือ โฆษณา
+  isActive    Boolean          @default(true) // สถานะ: เปิด/ปิดการแสดงผล
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  // ความสัมพันธ์กับ User (Admin) ที่สร้าง
+  author      User             @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  authorId    String
+}
